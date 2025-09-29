@@ -8,13 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TrendingUp, Clock, Users, Sparkles, Music, Gamepad, Film } from "lucide-react";
 import { youtubeService, YouTubeVideo } from "@/services/youtube";
-import { useYouTubeApi, YouTubeApiSetup } from "@/components/YouTubeApiSetup";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export default function Trending() {
   const navigate = useNavigate();
-  const { config } = useYouTubeApi();
   const [videos, setVideos] = useState<YouTubeVideo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -29,13 +27,12 @@ export default function Trending() {
   }, []);
 
   useEffect(() => {
-    if (config.isConfigured) {
-      youtubeService.setApiKey(config.apiKey!);
+    if (youtubeService.isConfigured()) {
       fetchTrendingVideos();
     } else {
       setLoading(false);
     }
-  }, [config, selectedCategory]);
+  }, [selectedCategory]);
 
   const fetchTrendingVideos = async () => {
     setLoading(true);
@@ -76,9 +73,9 @@ export default function Trending() {
   ];
 
   const formatVideoData = (video: YouTubeVideo) => ({
-    id: typeof video.id === 'string' ? video.id : video.id.videoId,
+    id: video.id,
     title: video.snippet.title,
-    thumbnail: video.snippet.thumbnails.high?.url || video.snippet.thumbnails.medium.url,
+    thumbnail: video.snippet.thumbnails.high?.url || video.snippet.thumbnails.medium.url || video.snippet.thumbnails.default.url,
     channelName: video.snippet.channelTitle,
     channelAvatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(video.snippet.channelTitle)}&background=random`,
     views: parseInt(video.statistics?.viewCount || "0"),
@@ -87,12 +84,18 @@ export default function Trending() {
     duration: video.contentDetails ? youtubeService.formatDuration(video.contentDetails.duration) : "0:00",
   });
 
-  if (!config.isConfigured) {
+  if (!youtubeService.isConfigured()) {
     return (
       <div className="min-h-screen bg-background py-12">
         <div className="container mx-auto px-4">
           <h1 className="text-3xl font-bold text-center mb-8">Trending Videos</h1>
-          <YouTubeApiSetup onComplete={() => window.location.reload()} />
+          {!youtubeService.isConfigured() && (
+            <Alert className="mb-6">
+              <AlertDescription>
+                YouTube API key not configured. Please set VITE_YOUTUBE_API_KEY in your .env file to enable trending videos.
+              </AlertDescription>
+            </Alert>
+          )}
         </div>
       </div>
     );
@@ -157,13 +160,13 @@ export default function Trending() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 {videos.map((video, index) => (
                   <div
-                    key={typeof video.id === 'string' ? video.id : video.id.videoId}
+                    key={video.id}
                     data-aos="fade-up"
                     data-aos-delay={index * 50}
                   >
                     <VideoCard
                       {...formatVideoData(video)}
-                      onClick={() => navigate(`/youtube/${typeof video.id === 'string' ? video.id : video.id.videoId}`)}
+                      onClick={() => navigate(`/youtube/${video.id}`)}
                     />
                   </div>
                 ))}

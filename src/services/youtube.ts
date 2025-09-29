@@ -1,5 +1,6 @@
 // YouTube Data API v3 Service
 const BASE_URL = 'https://www.googleapis.com/youtube/v3';
+const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY || '';
 
 export interface YouTubeVideo {
   id: string;
@@ -86,15 +87,27 @@ export interface YouTubeComment {
 }
 
 class YouTubeService {
-  private apiKey: string | null = null;
+  private apiKey: string;
+
+  constructor() {
+    this.apiKey = API_KEY;
+  }
 
   setApiKey(key: string) {
     this.apiKey = key;
   }
 
+  getApiKey(): string {
+    return this.apiKey;
+  }
+
+  isConfigured(): boolean {
+    return !!this.apiKey;
+  }
+
   private async fetchAPI(endpoint: string, params: Record<string, string> = {}) {
     if (!this.apiKey) {
-      throw new Error('YouTube API key not configured');
+      throw new Error('YouTube API key not configured. Please set VITE_YOUTUBE_API_KEY in your .env file');
     }
 
     const url = new URL(`${BASE_URL}/${endpoint}`);
@@ -159,6 +172,16 @@ class YouTubeService {
     });
     
     return data.items[0] as YouTubeVideo;
+  }
+
+  // Get multiple video details
+  async getMultipleVideoDetails(videoIds: string) {
+    const data = await this.fetchAPI('videos', {
+      part: 'snippet,statistics,contentDetails',
+      id: videoIds,
+    });
+    
+    return data.items as YouTubeVideo[];
   }
 
   // Get related videos

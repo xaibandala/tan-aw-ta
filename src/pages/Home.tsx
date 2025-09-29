@@ -8,13 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TrendingUp, Clock, Users, Sparkles, Search } from "lucide-react";
 import { youtubeService, YouTubeVideo } from "@/services/youtube";
-import { useYouTubeApi, YouTubeApiSetup } from "@/components/YouTubeApiSetup";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export default function Home() {
   const navigate = useNavigate();
-  const { config } = useYouTubeApi();
   const [videos, setVideos] = useState<YouTubeVideo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -29,13 +27,12 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (config.isConfigured) {
-      youtubeService.setApiKey(config.apiKey!);
+    if (youtubeService.isConfigured()) {
       fetchVideos();
     } else {
       setLoading(false);
     }
-  }, [config, selectedCategory]);
+  }, [selectedCategory]);
 
   const fetchVideos = async () => {
     setLoading(true);
@@ -64,10 +61,12 @@ export default function Home() {
       
       if (videoIds) {
         const response = await fetch(
-          `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${videoIds}&key=${config.apiKey}`
+          `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${videoIds}&key=${youtubeService.getApiKey()}`
         );
         const data = await response.json();
-        setVideos(data.items);
+        setVideos(data.items || []);
+      } else {
+        setVideos([]);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed");
@@ -83,9 +82,9 @@ export default function Home() {
   ];
 
   const formatVideoData = (video: YouTubeVideo) => ({
-    id: typeof video.id === 'string' ? video.id : video.id.videoId,
+    id: video.id,
     title: video.snippet.title,
-    thumbnail: video.snippet.thumbnails.high?.url || video.snippet.thumbnails.medium.url,
+    thumbnail: video.snippet.thumbnails.high?.url || video.snippet.thumbnails.medium.url || video.snippet.thumbnails.default.url,
     channelName: video.snippet.channelTitle,
     channelAvatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(video.snippet.channelTitle)}&background=random`,
     views: parseInt(video.statistics?.viewCount || "0"),
@@ -94,7 +93,7 @@ export default function Home() {
     duration: video.contentDetails ? youtubeService.formatDuration(video.contentDetails.duration) : "0:00",
   });
 
-  if (!config.isConfigured) {
+  if (!youtubeService.isConfigured()) {
     return (
       <div className="min-h-screen bg-background">
         <section className="container mx-auto px-4 py-12">
@@ -111,7 +110,13 @@ export default function Home() {
               Connect to YouTube API to discover and watch amazing videos
             </p>
           </motion.div>
-          <YouTubeApiSetup onComplete={() => window.location.reload()} />
+          {!youtubeService.isConfigured() && (
+            <Alert className="mb-6">
+              <AlertDescription>
+                YouTube API key not configured. Please set VITE_YOUTUBE_API_KEY in your .env file to enable video functionality.
+              </AlertDescription>
+            </Alert>
+          )}
         </section>
       </div>
     );
@@ -190,13 +195,13 @@ export default function Home() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 {videos.map((video, index) => (
                   <div
-                    key={typeof video.id === 'string' ? video.id : video.id.videoId}
+                    key={video.id}
                     data-aos="fade-up"
                     data-aos-delay={index * 50}
                   >
                     <VideoCard
                       {...formatVideoData(video)}
-                      onClick={() => navigate(`/youtube/${typeof video.id === 'string' ? video.id : video.id.videoId}`)}
+                      onClick={() => navigate(`/youtube/${video.id}`)}
                     />
                   </div>
                 ))}
@@ -237,13 +242,13 @@ export default function Home() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                   {videos.map((video, index) => (
                     <div
-                      key={typeof video.id === 'string' ? video.id : video.id.videoId}
+                      key={video.id}
                       data-aos="fade-up"
                       data-aos-delay={index * 50}
                     >
                       <VideoCard
                         {...formatVideoData(video)}
-                        onClick={() => navigate(`/youtube/${typeof video.id === 'string' ? video.id : video.id.videoId}`)}
+                        onClick={() => navigate(`/youtube/${video.id}`)}
                       />
                     </div>
                   ))}

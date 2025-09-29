@@ -28,14 +28,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { youtubeService, YouTubeVideo, YouTubeComment, YouTubeSearchResult } from "@/services/youtube";
-import { useYouTubeApi, YouTubeApiSetup } from "@/components/YouTubeApiSetup";
 import { useToast } from "@/hooks/use-toast";
 
 export default function YouTubeWatch() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { config } = useYouTubeApi();
   const [video, setVideo] = useState<YouTubeVideo | null>(null);
   const [relatedVideos, setRelatedVideos] = useState<YouTubeSearchResult[]>([]);
   const [comments, setComments] = useState<YouTubeComment[]>([]);
@@ -49,13 +47,12 @@ export default function YouTubeWatch() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    if (config.isConfigured && id) {
-      youtubeService.setApiKey(config.apiKey!);
+    if (youtubeService.isConfigured() && id) {
       fetchVideoData();
     } else {
       setLoading(false);
     }
-  }, [id, config]);
+  }, [id]);
 
   const fetchVideoData = async () => {
     setLoading(true);
@@ -109,12 +106,18 @@ export default function YouTubeWatch() {
     return num.toString();
   };
 
-  if (!config.isConfigured) {
+  if (!youtubeService.isConfigured()) {
     return (
       <div className="min-h-screen bg-background py-12">
         <div className="container mx-auto px-4">
           <h1 className="text-3xl font-bold text-center mb-8">Configure YouTube API</h1>
-          <YouTubeApiSetup onComplete={() => window.location.reload()} />
+          {!youtubeService.isConfigured() && (
+            <Alert className="mb-6">
+              <AlertDescription>
+                YouTube API key not configured. Please set VITE_YOUTUBE_API_KEY in your .env file to enable video playback.
+              </AlertDescription>
+            </Alert>
+          )}
         </div>
       </div>
     );

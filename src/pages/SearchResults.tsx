@@ -4,25 +4,22 @@ import VideoCard from "@/components/VideoCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { youtubeService, YouTubeVideo } from "@/services/youtube";
-import { useYouTubeApi } from "@/components/YouTubeApiSetup";
 
 export default function SearchResults() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const query = searchParams.get('q') || '';
-  const { config } = useYouTubeApi();
   const [videos, setVideos] = useState<YouTubeVideo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (query && config.isConfigured) {
-      youtubeService.setApiKey(config.apiKey!);
+    if (query && youtubeService.isConfigured()) {
       handleSearch(query);
     } else {
       setLoading(false);
     }
-  }, [query, config]);
+  }, [query]);
 
   const handleSearch = async (searchQuery: string) => {
     setLoading(true);
@@ -37,10 +34,12 @@ export default function SearchResults() {
       
       if (videoIds) {
         const response = await fetch(
-          `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${videoIds}&key=${config.apiKey}`
+          `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${videoIds}&key=${youtubeService.getApiKey()}`
         );
         const data = await response.json();
         setVideos(data.items || []);
+      } else {
+        setVideos([]);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed");
@@ -66,10 +65,10 @@ export default function SearchResults() {
         Search Results for "{query}"
       </h1>
 
-      {!config.isConfigured && (
+      {!youtubeService.isConfigured() && (
         <Alert className="mb-6">
           <AlertDescription>
-            YouTube API key not configured. Please set up your API key to enable search functionality.
+            YouTube API key not configured. Please set VITE_YOUTUBE_API_KEY in your .env file to enable search functionality.
           </AlertDescription>
         </Alert>
       )}
@@ -99,13 +98,13 @@ export default function SearchResults() {
               key={video.id}
               id={video.id}
               title={video.snippet.title}
-              thumbnail={video.snippet.thumbnails.medium?.url || video.snippet.thumbnails.high?.url || video.snippet.thumbnails.default.url}
+              thumbnail={video.snippet.thumbnails.high?.url || video.snippet.thumbnails.medium?.url || video.snippet.thumbnails.default.url}
               channelName={video.snippet.channelTitle}
-              channelAvatar="" // You can fetch channel avatar if needed
+              channelAvatar={`https://ui-avatars.com/api/?name=${encodeURIComponent(video.snippet.channelTitle)}&background=random`}
               views={parseInt(video.statistics?.viewCount || '0')}
               likes={parseInt(video.statistics?.likeCount || '0')}
               uploadedAt={new Date(video.snippet.publishedAt)}
-              duration={video.contentDetails?.duration || '0:00'}
+              duration={video.contentDetails ? youtubeService.formatDuration(video.contentDetails.duration) : '0:00'}
               onClick={() => navigate(`/youtube/${video.id}`)}
             />
           ))}
